@@ -1,0 +1,59 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    name: Build & Release Standalone Executables
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Bun Environment
+        uses: oven-sh/setup-bun@v1
+        with:
+          bun-version: latest
+
+      - name: Install Dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Verify Code Quality (Format & Lint)
+        run: bun run lint
+
+      - name: Compile Standalone Executables
+        run: |
+          mkdir -p dist
+          
+          echo "Compiling for Linux x64..."
+          bun build --compile --target=bun-linux-x64 ./src/mcp.ts --outfile dist/kite-mcp-linux-x64
+          
+          echo "Compiling for macOS Intel..."
+          bun build --compile --target=bun-darwin-x64 ./src/mcp.ts --outfile dist/kite-mcp-macos-x64
+          
+          echo "Compiling for macOS Apple Silicon..."
+          bun build --compile --target=bun-darwin-arm64 ./src/mcp.ts --outfile dist/kite-mcp-macos-arm64
+          
+          echo "Compiling for Windows x64..."
+          bun build --compile --target=bun-windows-x64 ./src/mcp.ts --outfile dist/kite-mcp-windows-x64.exe
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/kite-mcp-linux-x64
+            dist/kite-mcp-macos-x64
+            dist/kite-mcp-macos-arm64
+            dist/kite-mcp-windows-x64.exe
+          draft: false
+          prerelease: false
+          generate_release_notes: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
